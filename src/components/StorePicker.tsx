@@ -63,7 +63,7 @@ export function StoreGate() {
     <div className="flex min-h-dvh items-center justify-center bg-[#f5f6fa] p-6">
       <div className="w-full max-w-2xl rounded-3xl bg-white p-8 shadow-xl">
         <h1 className="mb-2 text-3xl font-bold text-slate-900">服装库存管家</h1>
-        <p className="mb-6 text-lg text-slate-500">{stores.length ? '请选择这台电脑所在的门店' : '欢迎使用'}</p>
+        <p className="mb-6 text-lg text-slate-500">欢迎使用</p>
         {stores.length ? <StoreButtons /> : <AddFirstStore />}
       </div>
     </div>

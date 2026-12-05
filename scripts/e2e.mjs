@@ -176,14 +176,24 @@ try {
   await page.getByRole('button', { name: '删除', exact: true }).last().click()
   await page.getByText('只能停用').waitFor()
 
-  console.log('12. 设置：立即备份；停用当前门店后重新弹出门店选择')
+  console.log('12. 设置：立即备份；停用当前门店后自动换到其他启用门店')
   await page.goto(BASE + '/settings')
   await page.getByRole('button', { name: '立即备份' }).click()
   await page.getByText(/已备份：/).waitFor()
   const row = page.locator('div.rounded-xl', { hasText: storeName })
   await row.getByRole('button', { name: '停用' }).click()
   await page.getByRole('button', { name: '停用', exact: true }).last().click()
-  await page.getByText('请选择这台电脑所在的门店').or(page.getByText('还没有门店')).first().waitFor()
+  // 停用当前门店后自动换到第一家启用的门店（没有启用门店时显示添加门店）
+  await page.waitForFunction((name) => !document.querySelector('header')?.textContent?.includes(name) || document.body.textContent.includes('还没有门店'), storeName)
+
+  console.log('13. 新电脑第一次打开：不弹门店选择，直接进入第一家门店')
+  const fresh = await browser.newPage({ viewport: { width: 1366, height: 900 } })
+  const all = await (await fresh.request.get(`${BASE}/api/stores`)).json()
+  await fresh.goto(BASE + '/')
+  await fresh.getByText('扫码入库').first().waitFor()
+  await fresh.locator('header').getByText(all[0].name).waitFor()
+  assert.equal(await fresh.getByText('请选择这台电脑所在的门店').count(), 0)
+  await fresh.close()
 
   assert.deepEqual(errors, [], '页面有脚本错误：' + errors.join('\n'))
   console.log('\n界面主流程全部通过')

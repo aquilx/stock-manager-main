@@ -5,22 +5,27 @@ import type { Store } from '../../shared/types'
 
 const st = (id: number, status: 'active' | 'inactive' = 'active'): Store => ({ id, name: `店${id}`, status, created_at: '' })
 
-test('saved store missing from active stores yields null', () => {
-  assert.equal(pickValidStore(3, [st(1), st(2)]), null)
+test('nothing saved with several stores defaults to the first active store (一店)', () => {
+  assert.equal(pickValidStore(null, [st(1), st(2)]), 1)
 })
 
-test('single active store is auto-selected when nothing saved', () => {
-  assert.equal(pickValidStore(null, [st(1)]), 1)
+test('first store deactivated: default skips to the next active store', () => {
+  assert.equal(pickValidStore(null, [st(1, 'inactive'), st(2), st(3)]), 2)
 })
 
-test('saved store that was deactivated yields null', () => {
-  assert.equal(pickValidStore(2, [st(1), st(2, 'inactive')]), null)
+test('saved store missing falls back to the first active store', () => {
+  assert.equal(pickValidStore(3, [st(1), st(2)]), 1)
+})
+
+test('saved store that was deactivated falls back to the first active store', () => {
+  assert.equal(pickValidStore(2, [st(1), st(2, 'inactive')]), 1)
 })
 
 test('valid saved store is kept', () => {
   assert.equal(pickValidStore(2, [st(1), st(2)]), 2)
 })
 
-test('nothing saved with several stores yields null', () => {
-  assert.equal(pickValidStore(null, [st(1), st(2)]), null)
+test('no active store at all yields null (shows add-store screen)', () => {
+  assert.equal(pickValidStore(null, []), null)
+  assert.equal(pickValidStore(1, [st(1, 'inactive')]), null)
 })
