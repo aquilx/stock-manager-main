@@ -108,6 +108,31 @@ try {
   await page.getByRole('button', { name: '白色 / M' }).click()
   await page.waitForFunction(() => document.querySelector('tbody input[type="number"]')?.value === '2')
 
+  console.log('9. 查库存：点数字盘点改为 5，全部门店不可改')
+  const skuId = (await (await page.request.get(`${BASE}/api/scan/${code}`)).json()).sku.id
+  await page.goto(BASE + '/stock')
+  await page.getByPlaceholder('输入款号、名称、品牌，或直接扫条码').fill(code)
+  await page.getByRole('button', { name: '搜索' }).click()
+  await page.getByTestId(`cell-${skuId}`).click()
+  await page.getByText('盘点：改成实际数量').waitFor()
+  await page.locator('input[type="number"]').fill('5')
+  await page.getByRole('button', { name: '确认改为 5 件' }).click()
+  await page.waitForFunction((id) => document.querySelector(`[data-testid="cell-${id}"]`)?.textContent === '5', skuId)
+  await page.getByRole('button', { name: '全部门店' }).click()
+  await page.getByTestId(`cell-${skuId}`).click()
+  assert.equal(await page.getByText('盘点：改成实际数量').isVisible(), false)
+  await page.keyboard.press('Escape')
+
+  console.log('10. 记录：盘点调整可见，作废进货单后不能再作废')
+  await page.goto(BASE + '/records')
+  await page.locator('tbody').getByText('盘点调整').first().waitFor()
+  await page.getByRole('cell', { name: '进货入库' }).first().click()
+  await page.getByRole('button', { name: '作废这张单' }).click()
+  await page.getByRole('button', { name: '确认作废' }).click()
+  await page.getByText('已作废').first().waitFor()
+  assert.equal(await page.getByRole('button', { name: '作废这张单' }).count(), 0)
+  await page.screenshot({ path: `${OUT}/records.png` })
+
   assert.deepEqual(errors, [], '页面有脚本错误：' + errors.join('\n'))
   console.log('\n界面主流程全部通过')
 } catch (err) {
