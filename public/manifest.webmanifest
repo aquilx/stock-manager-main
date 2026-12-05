@@ -1,7 +1,7 @@
 {
-  "name": "装机管家 · 上门装机管理",
-  "short_name": "装机管家",
-  "description": "客户、工单、服务项目、收款与现场记录的个人上门装机管理系统",
+  "name": "服装库存管家",
+  "short_name": "服装库存",
+  "description": "多门店服装扫码入库、出库与库存查询",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#f5f6fa",

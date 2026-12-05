@@ -35,6 +35,6 @@ export function useDebounced<T>(value: T, delay = 300): T {
 
 export function useDocTitle(title: string): void {
   useEffect(() => {
-    document.title = title ? `${title} · 装机管家` : '装机管家 · 上门装机管理'
+    document.title = title ? `${title} · 服装库存管家` : '服装库存管家'
   }, [title])
 }
