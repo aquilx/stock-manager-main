@@ -129,3 +129,10 @@ export interface TodaySummary {
   out: number
   return: number
 }
+
+export interface AppSettings {
+  auto_backup_enabled: boolean
+  auto_backup_retention: number
+  last_auto_backup_at: string
+  backup_dir: string
+}
