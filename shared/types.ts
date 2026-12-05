@@ -84,3 +84,48 @@ export const BATCH_KIND_LABEL: Record<BatchKind, string> = {
 export const COMMON_SIZES = ['S', 'M', 'L', 'XL', 'XXL', 'XXXL', '均码', '26', '27', '28', '29', '30', '31', '32', '33', '34', '35', '36']
 
 export const COMMON_COLORS = ['黑色', '白色', '灰色', '蓝色', '藏青', '红色', '粉色', '黄色', '绿色', '卡其', '米色', '咖啡', '紫色', '花色']
+
+export interface BatchItemInput {
+  sku_id: number
+  qty: number
+  unit_price_cents?: number | null
+}
+
+export interface Batch {
+  id: number
+  store_id: number
+  store_name: string
+  kind: BatchKind
+  note: string
+  item_count: number
+  total_qty: number
+  status: 'done' | 'voided'
+  voids_batch_id: number | null
+  created_at: string
+}
+
+/** items[].qty 为带符号的库存变化量（出库为负） */
+export type BatchDetail = Batch & { items: (SkuView & { qty: number; unit_price_cents: number | null })[] }
+
+export interface StockCell {
+  sku_id: number
+  color: string
+  size: string
+  status: ActiveStatus
+  qty: number
+  by_store?: { store_id: number; qty: number }[]
+}
+
+export interface ProductStock {
+  product: Product
+  colors: string[]
+  sizes: string[]
+  cells: StockCell[]
+  total: number
+}
+
+export interface TodaySummary {
+  in: number
+  out: number
+  return: number
+}
