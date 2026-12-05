@@ -7,6 +7,7 @@ import { LoadingBlock } from './components/ui'
 
 const Home = lazy(() => import('./pages/Home'))
 const NotFound = lazy(() => import('./pages/NotFound'))
+const Scan = lazy(() => import('./pages/Scan'))
 
 export default function App() {
   return (
@@ -16,6 +17,8 @@ export default function App() {
           <Routes>
             <Route element={<Layout />}>
               <Route index element={<Home />} />
+              <Route path="in" element={<Scan key="in" mode="in" />} />
+              <Route path="out" element={<Scan key="out" mode="out" />} />
               <Route path="*" element={<NotFound />} />
             </Route>
           </Routes>
