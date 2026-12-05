@@ -10,6 +10,9 @@ const NotFound = lazy(() => import('./pages/NotFound'))
 const Scan = lazy(() => import('./pages/Scan'))
 const Stock = lazy(() => import('./pages/Stock'))
 const Records = lazy(() => import('./pages/Records'))
+const Catalog = lazy(() => import('./pages/Catalog'))
+const ProductDetail = lazy(() => import('./pages/ProductDetail'))
+const Settings = lazy(() => import('./pages/Settings'))
 
 export default function App() {
   return (
@@ -23,6 +26,9 @@ export default function App() {
               <Route path="out" element={<Scan key="out" mode="out" />} />
               <Route path="stock" element={<Stock />} />
               <Route path="records" element={<Records />} />
+              <Route path="catalog" element={<Catalog />} />
+              <Route path="catalog/:id" element={<ProductDetail />} />
+              <Route path="settings" element={<Settings />} />
               <Route path="*" element={<NotFound />} />
             </Route>
           </Routes>

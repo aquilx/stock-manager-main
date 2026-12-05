@@ -133,6 +133,30 @@ try {
   assert.equal(await page.getByRole('button', { name: '作废这张单' }).count(), 0)
   await page.screenshot({ path: `${OUT}/records.png` })
 
+  console.log('11. 商品资料：绑第二个条码后扫码可识别；有记录的颜色尺码不能删')
+  const productId = (await (await page.request.get(`${BASE}/api/scan/${code}`)).json()).sku.product_id
+  await page.goto(`${BASE}/catalog/${productId}`)
+  const second = `S${STAMP}`
+  await page.getByPlaceholder('扫码或输入新条码').fill(second)
+  await page.locator('select').last().selectOption({ label: '黑色 / XL' })
+  await page.getByRole('button', { name: '绑定条码' }).click()
+  await page.getByText(second).waitFor()
+  const resolved = await (await page.request.get(`${BASE}/api/scan/${second}`)).json()
+  assert.equal(resolved.type, 'sku')
+  assert.equal(resolved.sku.size, 'XL')
+  await page.locator('tbody tr').first().getByRole('button').last().click()
+  await page.getByRole('button', { name: '删除', exact: true }).last().click()
+  await page.getByText('只能停用').waitFor()
+
+  console.log('12. 设置：立即备份；停用当前门店后重新弹出门店选择')
+  await page.goto(BASE + '/settings')
+  await page.getByRole('button', { name: '立即备份' }).click()
+  await page.getByText(/已备份：/).waitFor()
+  const row = page.locator('div.rounded-xl', { hasText: storeName })
+  await row.getByRole('button', { name: '停用' }).click()
+  await page.getByRole('button', { name: '停用', exact: true }).last().click()
+  await page.getByText('请选择这台电脑所在的门店').or(page.getByText('还没有门店')).first().waitFor()
+
   assert.deepEqual(errors, [], '页面有脚本错误：' + errors.join('\n'))
   console.log('\n界面主流程全部通过')
 } catch (err) {
