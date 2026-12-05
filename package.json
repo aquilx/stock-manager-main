@@ -14,7 +14,8 @@
     "test:api": "node scripts/api-smoke.mjs",
     "test:ui": "node scripts/e2e.mjs",
     "restore": "node scripts/restore-backup.mjs",
-    "reset-password": "node scripts/reset-password.mjs"
+    "reset-password": "node scripts/reset-password.mjs",
+    "test": "node --import tsx --test \"server/**/*.test.ts\" \"src/**/*.test.ts\""
   },
   "dependencies": {
     "@ffmpeg-installer/ffmpeg": "^1.1.0",
