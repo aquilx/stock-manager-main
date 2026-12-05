@@ -89,6 +89,7 @@ export const api = {
   },
   stock: {
     query: (params: { store_id?: number; q?: string }) => request<ProductStock[]>(`/stock${qs(params)}`),
+    sku: (skuId: number, storeId: number) => request<{ qty: number }>(`/stock/sku/${skuId}${qs({ store_id: storeId })}`),
     adjust: (input: { store_id: number; sku_id: number; actual_qty: number }) => request<BatchDetail | null>('/stock/adjust', json('POST', input)),
   },
   summary: {

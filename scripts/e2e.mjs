@@ -38,6 +38,7 @@ try {
   await page.goto(BASE + '/')
   const storeName = `E2E店-${STAMP}`
   const created = await (await page.request.post(`${BASE}/api/stores`, { data: { name: storeName } })).json()
+  await page.waitForLoadState('networkidle')
   await page.evaluate((id) => localStorage.setItem('clothing.storeId', String(id)), created.id)
   await page.reload()
   await page.locator('header').getByText(storeName).waitFor()
@@ -108,6 +109,19 @@ try {
   await page.getByRole('button', { name: '白色 / M' }).click()
   await page.waitForFunction(() => document.querySelector('tbody input[type="number"]')?.value === '2')
 
+  console.log('8b. 改完数量后直接扫码：条码不会打进数量框')
+  await page.keyboard.press('Escape').catch(() => {})
+  const qtyBox = qtyInputs().first()
+  const before = await qtyBox.inputValue()
+  await qtyBox.click()
+  await qtyBox.press('End')
+  await page.keyboard.type(code, { delay: 4 })
+  await page.keyboard.press('Enter')
+  await page.waitForTimeout(800)
+  const values = await qtyInputs().evaluateAll((els) => els.map((e) => e.value))
+  assert.ok(values.every((v) => v.length <= 4), `数量框被条码污染：${values.join(',')}`)
+  assert.ok(values.includes(before) || values.includes(String(Number(before) + 1)), `数量异常：${values.join(',')}`)
+
   console.log('9. 查库存：点数字盘点改为 5，全部门店不可改')
   const skuId = (await (await page.request.get(`${BASE}/api/scan/${code}`)).json()).sku.id
   await page.goto(BASE + '/stock')
@@ -118,6 +132,13 @@ try {
   await page.locator('input[type="number"]').fill('5')
   await page.getByRole('button', { name: '确认改为 5 件' }).click()
   await page.waitForFunction((id) => document.querySelector(`[data-testid="cell-${id}"]`)?.textContent === '5', skuId)
+  const searchBox = page.getByPlaceholder('输入款号、名称、品牌，或直接扫条码')
+  await searchBox.click()
+  await page.keyboard.type(code, { delay: 4 }); await page.keyboard.press('Enter')
+  await page.getByTestId(`cell-${skuId}`).waitFor()
+  await page.keyboard.type(code, { delay: 4 }); await page.keyboard.press('Enter')
+  await page.waitForTimeout(500)
+  assert.equal(await page.getByTestId(`cell-${skuId}`).count(), 1, '连续扫两次条码搜索应仍能找到')
   await page.getByRole('button', { name: '全部门店' }).click()
   await page.getByTestId(`cell-${skuId}`).click()
   assert.equal(await page.getByText('盘点：改成实际数量').isVisible(), false)
@@ -132,6 +153,13 @@ try {
   await page.getByText('已作废').first().waitFor()
   assert.equal(await page.getByRole('button', { name: '作废这张单' }).count(), 0)
   await page.screenshot({ path: `${OUT}/records.png` })
+
+  console.log('10b. 款太多时提示只显示前 100 款')
+  for (let i = 0; i < 101; i++) await page.request.post(`${BASE}/api/products`, { data: { brand_name: `批量牌${STAMP}`, name: `批量款${i}` } })
+  await page.goto(BASE + '/stock')
+  await page.getByText(/只显示前 100 款/).waitFor()
+  await page.goto(BASE + '/catalog')
+  await page.locator('tbody tr').first().waitFor()
 
   console.log('11. 商品资料：绑第二个条码后扫码可识别；有记录的颜色尺码不能删')
   const productId = (await (await page.request.get(`${BASE}/api/scan/${code}`)).json()).sku.product_id

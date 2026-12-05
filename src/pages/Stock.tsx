@@ -4,11 +4,14 @@ import type { ProductStock, StockCell } from '../../shared/types'
 import { api, errorMessage } from '../lib/api'
 import { useApi, useDocTitle } from '../lib/hooks'
 import { useCurrentStore } from '../lib/store'
+import { normalizeScan } from '../lib/scanDetector'
 import { useFeedback } from '../lib/feedback'
 import { StockGrid } from '../components/StockGrid'
 import { Button, EmptyState, ErrorBlock, Input, LoadingBlock, Modal, cn } from '../components/ui'
 
 type Editing = { product: ProductStock; cell: StockCell }
+/** 与服务端 queryStock 的 LIMIT 一致 */
+const STOCK_LIMIT = 100
 
 export default function Stock() {
   useDocTitle('查库存')
@@ -57,7 +60,12 @@ export default function Stock() {
           ))}
         </div>
       </div>
-      <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); setQ(text.trim()) }}>
+      <form className="flex gap-2" onSubmit={(e) => {
+        e.preventDefault()
+        setQ(normalizeScan(text))
+        // 选中已输入的内容：下一次扫码会直接替换，而不是接在后面
+        e.currentTarget.querySelector('input')?.select()
+      }}>
         <Input className="h-14 text-xl" value={text} onChange={(e) => setText(e.target.value)} placeholder="输入款号、名称、品牌，或直接扫条码" autoFocus />
         <Button type="submit" className="h-14 px-6 text-lg"><Search size={20} /> 搜索</Button>
       </form>
@@ -69,6 +77,9 @@ export default function Stock() {
         <EmptyState title={q ? '没有找到商品' : '还没有商品'} description={q ? '换个关键词试试' : '先去「扫码入库」录入商品吧'} />
       ) : (
         <div className="space-y-4">
+          {data.length >= STOCK_LIMIT && (
+            <div className="rounded-xl bg-amber-50 px-4 py-3 text-lg text-amber-800">只显示前 {STOCK_LIMIT} 款（最近有变动的），找不到请在上面搜索款号或名称。</div>
+          )}
           {data.map((ps) => (
             <StockGrid key={ps.product.id} data={ps} storeName={storeName}
               onCellClick={(cell) => {

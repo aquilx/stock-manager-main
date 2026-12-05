@@ -84,15 +84,16 @@ const server = http.createServer(async (req, res) => {
   res.setHeader('X-Frame-Options', 'SAMEORIGIN')
   try {
     const url = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`)
-    const pathname = decodeURIComponent(url.pathname)
+    // 路由用原始路径匹配，参数只在 Router 里解码一次（条码可能含 / 或 %）
+    const rawPath = url.pathname
 
-    const matched = router.match(req.method || 'GET', pathname)
+    const matched = router.match(req.method || 'GET', rawPath)
     if (matched) {
       const ctx: Ctx = { req, res, url, params: matched.params }
       await matched.handler(ctx)
       return
     }
-    if (pathname.startsWith('/api/')) {
+    if (rawPath.startsWith('/api/')) {
       sendJson(res, { error: '接口不存在' }, 404)
       return
     }
@@ -100,6 +101,8 @@ const server = http.createServer(async (req, res) => {
       sendJson(res, { error: '方法不允许' }, 405)
       return
     }
+    let pathname = rawPath
+    try { pathname = decodeURIComponent(rawPath) } catch { /* 非法编码按原样处理 */ }
     serveSpa(req, res, pathname)
   } catch (err) {
     handleError(err, res)

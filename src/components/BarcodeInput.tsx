@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { ScanBarcode } from 'lucide-react'
+import { ScanDetector, normalizeScan } from '../lib/scanDetector'
 import { cn } from './ui'
 
 function editableFocused(): boolean {
@@ -8,9 +9,20 @@ function editableFocused(): boolean {
   return el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName)
 }
 
+type Snapshot = { el: HTMLInputElement | HTMLTextAreaElement; value: string } | null
+
+/** 给 React 受控输入框改值并触发 onChange */
+function restoreValue(el: HTMLInputElement | HTMLTextAreaElement, value: string): void {
+  const proto = el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype
+  Object.getOwnPropertyDescriptor(proto, 'value')?.set?.call(el, value)
+  el.dispatchEvent(new Event('input', { bubbles: true }))
+}
+
 /**
  * 扫码枪输入框：扫码枪相当于键盘，输入一串字符后回车。
- * 没有对话框、也没有其他输入框在编辑时，自动把焦点拉回来，保证扫码不会丢。
+ * - 没有对话框、也没有其他输入框在编辑时，自动把焦点拉回来。
+ * - 焦点在别处（数量框、售价框、按钮、对话框）时，全局识别扫码枪连发：
+ *   撤销已经打进去的字符，把这串条码当作一次扫码，回车也不会误触按钮。
  */
 export function BarcodeInput({ onScan, disabled, placeholder = '请扫码（或输入条码后按回车）', tone = 'emerald' }: {
   onScan: (code: string) => void
@@ -20,6 +32,8 @@ export function BarcodeInput({ onScan, disabled, placeholder = '请扫码（或�
 }) {
   const ref = useRef<HTMLInputElement>(null)
   const [value, setValue] = useState('')
+  const onScanRef = useRef(onScan)
+  onScanRef.current = onScan
 
   useEffect(() => {
     if (disabled) return
@@ -30,6 +44,37 @@ export function BarcodeInput({ onScan, disabled, placeholder = '请扫码（或�
       ref.current?.focus()
     }, 400)
     return () => window.clearInterval(timer)
+  }, [disabled])
+
+  useEffect(() => {
+    if (disabled) return
+    const detector = new ScanDetector()
+    let snapshot: Snapshot = null
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.target === ref.current) { detector.reset(); return }
+      if (e.isComposing || e.ctrlKey || e.metaKey || e.altKey) { detector.reset(); return }
+      const result = detector.feed(e.key, e.timeStamp)
+      if (result === 'pass') {
+        if (detector.length === 1) {
+          const t = e.target as HTMLElement
+          snapshot = t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement ? { el: t, value: t.value } : null
+        }
+        return
+      }
+      e.preventDefault()
+      e.stopPropagation()
+      if (result === 'start') {
+        if (snapshot) restoreValue(snapshot.el, snapshot.value)
+        snapshot = null
+        return
+      }
+      if (result === 'swallow') return
+      const code = normalizeScan(result.code)
+      if (code) onScanRef.current(code)
+      if (!document.querySelector('[role="dialog"]')) ref.current?.focus()
+    }
+    window.addEventListener('keydown', onKeyDown, true)
+    return () => window.removeEventListener('keydown', onKeyDown, true)
   }, [disabled])
 
   const ring = { emerald: 'focus:border-emerald-500 focus:ring-emerald-100', orange: 'focus:border-orange-500 focus:ring-orange-100', blue: 'focus:border-blue-500 focus:ring-blue-100' }[tone]
@@ -45,7 +90,7 @@ export function BarcodeInput({ onScan, disabled, placeholder = '请扫码（或�
         onKeyDown={(e) => {
           if (e.key !== 'Enter') return
           e.preventDefault()
-          const code = value.trim()
+          const code = normalizeScan(value)
           setValue('')
           if (code) onScan(code)
         }}

@@ -88,3 +88,9 @@ test('requireActiveStore rejects inactive stores with 422', () => {
   assert.throws(() => requireActiveStore(db, s.id), (e: unknown) => e instanceof HttpError && e.status === 422)
   assert.throws(() => requireActiveStore(db, 999), (e: unknown) => e instanceof HttpError && e.status === 422)
 })
+
+test('full-width digits from IME are normalised to ASCII', () => {
+  const db = fresh()
+  registerBarcode(db, { ...base, code: '6901' })
+  assert.equal(resolveBarcode(db, '６９０１ ').type, 'sku')
+})

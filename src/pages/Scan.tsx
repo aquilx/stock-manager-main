@@ -15,6 +15,7 @@ import { ProductPicker } from '../components/ProductPicker'
 import { Button, cn } from '../components/ui'
 
 type InKind = 'in' | 'opening' | 'return'
+const MAX_LINE_QTY = 9999
 type Dialog =
   | { kind: 'register'; code: string; resolve: (r: ScanResult | null) => void }
   | { kind: 'pick'; product: ProductDetail; resolve: (s: SkuView | null) => void }
@@ -72,12 +73,8 @@ export default function Scan({ mode }: { mode: 'in' | 'out' }) {
   const refreshStock = useCallback(async (sku: SkuView) => {
     if (mode !== 'out') return
     try {
-      const result = await api.stock.query({ store_id: storeId, q: sku.style_no || sku.product_name })
-      for (const ps of result) {
-        const cell = ps.cells.find((c) => c.sku_id === sku.id)
-        if (cell) { setStockMap((m) => ({ ...m, [sku.id]: cell.qty })); return }
-      }
-      setStockMap((m) => ({ ...m, [sku.id]: 0 }))
+      const { qty } = await api.stock.sku(sku.id, storeId)
+      setStockMap((m) => ({ ...m, [sku.id]: qty }))
     } catch { /* 库存提示失败不影响扫码 */ }
   }, [mode, storeId])
 
@@ -259,9 +256,10 @@ export default function Scan({ mode }: { mode: 'in' | 'out' }) {
                       <button type="button" aria-label="减少" onClick={() => dispatch({ type: 'setQty', sku_id: l.sku.id, qty: l.qty - 1 })}
                         className="rounded-lg bg-slate-100 p-2 hover:bg-slate-200"><Minus size={20} /></button>
                       <input type="number" min={1} value={l.qty}
-                        onChange={(e) => { const n = Number(e.target.value); if (Number.isInteger(n) && n > 0) dispatch({ type: 'setQty', sku_id: l.sku.id, qty: n }) }}
+                        onChange={(e) => { const n = Number(e.target.value); if (Number.isInteger(n) && n > 0 && n <= MAX_LINE_QTY) dispatch({ type: 'setQty', sku_id: l.sku.id, qty: n }) }}
+                        onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }}
                         className="w-16 rounded-lg border border-slate-200 py-1 text-center text-xl font-bold" />
-                      <button type="button" aria-label="增加" onClick={() => dispatch({ type: 'setQty', sku_id: l.sku.id, qty: l.qty + 1 })}
+                      <button type="button" aria-label="增加" onClick={() => dispatch({ type: 'setQty', sku_id: l.sku.id, qty: Math.min(MAX_LINE_QTY, l.qty + 1) })}
                         className="rounded-lg bg-slate-100 p-2 hover:bg-slate-200"><Plus size={20} /></button>
                     </div>
                   </td>
@@ -269,6 +267,7 @@ export default function Scan({ mode }: { mode: 'in' | 'out' }) {
                     <td className="px-2 py-3">
                       <input inputMode="decimal" defaultValue={centsToYuan(l.unit_price_cents)} placeholder="可不填"
                         onBlur={(e) => dispatch({ type: 'setPrice', sku_id: l.sku.id, cents: yuanToCents(e.target.value) })}
+                        onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }}
                         className="w-24 rounded-lg border border-slate-200 px-2 py-1" />
                     </td>
                   )}

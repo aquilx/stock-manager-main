@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { db } from '../appdb'
 import { queryInt, readJson, sendJson, validate, type Ctx, type Router } from '../http'
-import { adjustStock, commitBatch, getBatch, listBatches, queryStock, todaySummary, voidBatch } from '../stock'
+import { MAX_QTY, adjustStock, commitBatch, getBatch, listBatches, queryStock, skuStock, todaySummary, voidBatch } from '../stock'
 import type { BatchKind } from '../../shared/types'
 
 const KINDS = ['in', 'opening', 'return', 'out', 'adjust'] as const
@@ -13,7 +13,7 @@ const commitSchema = z.object({
   client_token: z.string().max(100).optional(),
   items: z.array(z.object({
     sku_id: z.number().int(),
-    qty: z.number().int().positive(),
+    qty: z.number().int().positive().max(MAX_QTY, `单行数量不能超过 ${MAX_QTY}`),
     unit_price_cents: z.number().int().min(0).nullable().optional(),
   })).min(1, '清单是空的，请先扫码'),
 })
@@ -58,6 +58,11 @@ export function registerStockRoutes(router: Router): void {
   })
   router.get('/api/stock', (ctx) => {
     sendJson(ctx.res, queryStock(db, { store_id: storeParam(ctx), q: ctx.url.searchParams.get('q') ?? '' }))
+  })
+  router.get('/api/stock/sku/:id', (ctx) => {
+    const storeId = storeParam(ctx)
+    if (!storeId) { sendJson(ctx.res, { error: '缺少门店' }, 422); return }
+    sendJson(ctx.res, { qty: skuStock(db, storeId, Number(ctx.params.id)) })
   })
   router.get('/api/summary/today', (ctx) => sendJson(ctx.res, todaySummary(db, storeParam(ctx))))
 }

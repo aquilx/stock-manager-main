@@ -146,3 +146,12 @@ test('listBatches filters by kind', () => {
   assert.equal(r.total, 1)
   assert.equal(r.items[0].kind, 'return')
 })
+
+test('skuStock returns the qty of one sku in one store (0 when none)', async () => {
+  const { skuStock } = await import('./stock')
+  const { db, a, b, sku, sku2 } = setup()
+  commitBatch(db, { store_id: a.id, kind: 'in', items: [{ sku_id: sku.id, qty: 4 }] })
+  commitBatch(db, { store_id: b.id, kind: 'in', items: [{ sku_id: sku.id, qty: 9 }] })
+  assert.equal(skuStock(db, a.id, sku.id), 4)
+  assert.equal(skuStock(db, a.id, sku2.id), 0)
+})

@@ -8,6 +8,7 @@ import {
 } from '../shared/types'
 
 type CommitKind = Exclude<BatchKind, 'adjust'>
+export const MAX_QTY = 9999
 const COMMIT_KINDS: CommitKind[] = ['in', 'opening', 'return', 'out']
 
 const BATCH_SELECT = 'SELECT sb.*, st.name AS store_name FROM stock_batches sb JOIN stores st ON st.id = sb.store_id'
@@ -58,7 +59,7 @@ export function commitBatch(
   if (!input.items?.length) throw new HttpError(422, '清单是空的，请先扫码')
   const merged = new Map<number, { sku_id: number; qty: number; unit_price_cents: number | null }>()
   for (const item of input.items) {
-    if (!Number.isInteger(item.qty) || item.qty <= 0) throw new HttpError(422, '数量必须是正整数')
+    if (!Number.isInteger(item.qty) || item.qty <= 0 || item.qty > MAX_QTY) throw new HttpError(422, `数量必须是 1 到 ${MAX_QTY} 之间的整数`)
     if (!db.prepare('SELECT 1 FROM skus WHERE id = ?').get(item.sku_id)) throw new HttpError(422, '商品不存在')
     const cur = merged.get(item.sku_id)
     const price = item.unit_price_cents ?? null
@@ -88,7 +89,7 @@ export function voidBatch(db: DatabaseSync, id: number): BatchDetail {
 
 export function adjustStock(db: DatabaseSync, input: { store_id: number; sku_id: number; actual_qty: number }): BatchDetail | null {
   requireActiveStore(db, input.store_id)
-  if (!Number.isInteger(input.actual_qty)) throw new HttpError(422, '数量必须是整数')
+  if (!Number.isInteger(input.actual_qty) || Math.abs(input.actual_qty) > 999999) throw new HttpError(422, '数量不正确')
   if (!db.prepare('SELECT 1 FROM skus WHERE id = ?').get(input.sku_id)) throw new HttpError(422, '商品不存在')
   const row = db.prepare('SELECT qty FROM stock WHERE store_id = ? AND sku_id = ?').get(input.store_id, input.sku_id) as { qty: number } | undefined
   const diff = input.actual_qty - (row?.qty ?? 0)
@@ -164,6 +165,11 @@ export function queryStock(db: DatabaseSync, opts: { store_id?: number; q?: stri
     result.push({ product, colors, sizes, cells, total: cells.reduce((sum, c) => sum + c.qty, 0) })
   }
   return result
+}
+
+export function skuStock(db: DatabaseSync, storeId: number, skuId: number): number {
+  const row = db.prepare('SELECT qty FROM stock WHERE store_id = ? AND sku_id = ?').get(storeId, skuId) as { qty: number } | undefined
+  return row?.qty ?? 0
 }
 
 export function todaySummary(db: DatabaseSync, storeId?: number): TodaySummary {

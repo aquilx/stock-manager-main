@@ -49,7 +49,12 @@ export class Router {
       for (let i = 0; i < parts.length; i++) {
         const seg = route.segments[i]
         if (seg.startsWith(':')) {
-          params[seg.slice(1)] = decodeURIComponent(parts[i])
+          try {
+            params[seg.slice(1)] = decodeURIComponent(parts[i])
+          } catch {
+            ok = false
+            break
+          }
         } else if (seg !== parts[i]) {
           ok = false
           break

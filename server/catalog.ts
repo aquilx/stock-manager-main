@@ -230,7 +230,8 @@ export function deleteSku(db: DatabaseSync, id: number): void {
 // ─── 条码 ─────────────────────────────────────────────────────────────
 
 export function normalizeCode(raw: string): string {
-  return String(raw ?? '').trim()
+  // 全角数字字母（中文输入法全角模式下扫码）转半角
+  return String(raw ?? '').normalize('NFKC').trim()
 }
 
 export function addBarcode(db: DatabaseSync, raw: string, target: { sku_id: number } | { product_id: number }): void {

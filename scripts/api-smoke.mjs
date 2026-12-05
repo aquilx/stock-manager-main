@@ -94,6 +94,22 @@ try {
   assert.equal(r.status, 422)
   ok('非法请求返回 422')
 
+  const odd = `A/B-50%-${STAMP}`
+  r = await req('/api/scan/register', { method: 'POST', body: { code: odd, brand_name: '测试牌', product_name: '斜杠款', color: '黑色', size: 'L', whole_product: false } })
+  assert.equal(r.status, 200, JSON.stringify(r.body))
+  r = await req(`/api/scan/${encodeURIComponent(odd)}`)
+  assert.equal(r.status, 200, JSON.stringify(r.body))
+  assert.equal(r.body.type, 'sku')
+  r = await req(`/api/barcodes/${encodeURIComponent(odd)}`, { method: 'DELETE' })
+  assert.equal(r.status, 200)
+  r = await req(`/api/scan/${encodeURIComponent(odd)}`)
+  assert.equal(r.body.type, 'unknown')
+  ok('条码含 / 和 % 可以扫码和删除')
+
+  r = await req('/api/batches', { method: 'POST', body: { store_id: store.id, kind: 'in', items: [{ sku_id: skuId, qty: 36901234567890 }] } })
+  assert.equal(r.status, 422)
+  ok('超大数量被拒绝')
+
   console.log(`\n全部通过：${passed} 项`)
 } catch (err) {
   console.error('\n测试失败：', err)

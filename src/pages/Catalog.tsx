@@ -55,6 +55,7 @@ export default function Catalog() {
         <EmptyState title="没有商品" description="扫码入库时遇到新条码会自动建档，也可以点右上角新建" />
       ) : (
         <div className="overflow-hidden rounded-2xl bg-white shadow-sm">
+          {data.length >= 200 && <div className="bg-amber-50 px-4 py-3 text-amber-800">只显示前 200 款，找不到请用上面的搜索或品牌筛选。</div>}
           <table className="w-full text-lg">
             <thead className="bg-slate-50 text-left text-base text-slate-500">
               <tr><th className="px-4 py-3">品牌</th><th className="px-4 py-3">名称</th><th className="px-4 py-3">款号</th><th className="px-4 py-3">颜色尺码</th><th className="px-4 py-3">状态</th></tr>
