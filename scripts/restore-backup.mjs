@@ -29,12 +29,11 @@ try {
 const zip = new AdmZip(file)
 const entries = zip.getEntries()
 const names = entries.map((e) => e.entryName.replace(/\\/g, '/'))
-const hasDb = names.includes('app.db')
-if (!hasDb) {
-  console.error('不是有效的装机管家备份：缺少 app.db')
+if (!names.includes('clothing.db')) {
+  console.error('不是有效的服装库存管家备份：缺少 clothing.db')
   process.exit(1)
 }
-const bad = names.find((name) => name.startsWith('/') || name.includes('../') || !(name === 'app.db' || name === 'manifest.json' || name.startsWith('uploads/')))
+const bad = names.find((name) => !(name === 'clothing.db' || name === 'manifest.json'))
 if (bad) {
   console.error(`备份包含不允许的路径：${bad}`)
   process.exit(1)
@@ -52,13 +51,17 @@ if (!yes) {
 }
 
 const stamp = new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14)
-fs.mkdirSync(path.join(process.cwd(), 'backups'), { recursive: true })
-if (fs.existsSync(dataDir)) {
-  const safe = path.join(process.cwd(), 'backups', `pre-restore-${stamp}`)
-  fs.cpSync(dataDir, safe, { recursive: true })
-  console.log(`当前数据已备份到：${safe}`)
-  fs.rmSync(dataDir, { recursive: true, force: true })
-}
+const target = path.join(dataDir, 'clothing.db')
 fs.mkdirSync(dataDir, { recursive: true })
-zip.extractAllTo(dataDir, true)
-console.log('恢复完成，请重新启动服务：pnpm start')
+if (fs.existsSync(target)) {
+  const safeDir = path.join(path.dirname(dataDir), 'backups', `pre-restore-${stamp}`)
+  fs.mkdirSync(safeDir, { recursive: true })
+  for (const suffix of ['', '-wal', '-shm']) {
+    if (fs.existsSync(target + suffix)) fs.copyFileSync(target + suffix, path.join(safeDir, 'clothing.db' + suffix))
+  }
+  console.log(`当前数据库已备份到：${safeDir}`)
+}
+// 只替换服装库存数据库，不动 data/ 下的其他文件
+for (const suffix of ['-wal', '-shm']) fs.rmSync(target + suffix, { force: true })
+fs.writeFileSync(target, zip.getEntry('clothing.db').getData())
+console.log('恢复完成，请重新启动服务：双击 启动服装库存.bat 或 pnpm start')
