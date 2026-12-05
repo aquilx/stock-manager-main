@@ -279,8 +279,16 @@ export function registerBarcode(db: DatabaseSync, input: RegisterInput): ScanRes
   return inTransaction(db, () => {
     const brand = ensureBrand(db, input.brand_name)
     let productId: number
+    // 同品牌下款号相同（没有款号时名称相同）视为同一个款，避免重复建款
+    const styleNo = clean(input.style_no)
+    const sameProduct = input.product_id ? undefined : (styleNo
+      ? db.prepare("SELECT id FROM products WHERE brand_id = ? AND style_no = ? ORDER BY status = 'active' DESC, id LIMIT 1").get(brand.id, styleNo)
+      : db.prepare("SELECT id FROM products WHERE brand_id = ? AND style_no = '' AND name = ? ORDER BY status = 'active' DESC, id LIMIT 1").get(brand.id, clean(input.product_name))
+    ) as { id: number } | undefined
     if (input.product_id) {
       productId = getProduct(db, input.product_id).id
+    } else if (sameProduct) {
+      productId = sameProduct.id
     } else {
       productId = createProduct(db, {
         brand_id: brand.id,
@@ -291,7 +299,7 @@ export function registerBarcode(db: DatabaseSync, input: RegisterInput): ScanRes
       }).id
     }
     const sku = ensureSku(db, productId, input.color, input.size,
-      input.product_id ? { cost_cents: input.cost_cents, sale_cents: input.sale_cents } : {})
+      input.product_id || sameProduct ? { cost_cents: input.cost_cents, sale_cents: input.sale_cents } : {})
     if (input.whole_product) addBarcode(db, code, { product_id: productId })
     else addBarcode(db, code, { sku_id: sku.id })
     db.prepare('UPDATE products SET updated_at = ? WHERE id = ?').run(nowIso(), productId)

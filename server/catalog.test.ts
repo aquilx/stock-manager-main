@@ -94,3 +94,24 @@ test('full-width digits from IME are normalised to ASCII', () => {
   registerBarcode(db, { ...base, code: '6901' })
   assert.equal(resolveBarcode(db, '６９０１ ').type, 'sku')
 })
+
+test('new barcodes with the same brand + style number join the existing product', () => {
+  const db = fresh()
+  registerBarcode(db, { ...base, code: 'a1', style_no: 'A102', size: '30' })
+  registerBarcode(db, { ...base, code: 'a2', style_no: 'A102', size: '32' })
+  registerBarcode(db, { ...base, code: 'a3', style_no: ' A102 ', color: '黑色' })
+  const count = (db.prepare('SELECT COUNT(*) AS c FROM products').get() as { c: number }).c
+  assert.equal(count, 1)
+  const r = resolveBarcode(db, 'a3')
+  assert.equal(r.type, 'sku')
+  if (r.type === 'sku') assert.equal(r.sku.style_no, 'A102')
+})
+
+test('without style number, same brand + name joins; different brand does not', () => {
+  const db = fresh()
+  registerBarcode(db, { ...base, code: 'b1', size: 'S' })
+  registerBarcode(db, { ...base, code: 'b2', size: 'M' })
+  registerBarcode(db, { ...base, code: 'b3', brand_name: '别的牌', size: 'M' })
+  const count = (db.prepare('SELECT COUNT(*) AS c FROM products').get() as { c: number }).c
+  assert.equal(count, 2)
+})
