@@ -65,6 +65,15 @@ export default function Scan({ mode }: { mode: 'in' | 'out' }) {
     setStockMap({})
   }, [key])
 
+  // 另一个标签页（如首页点格子）改了同一份清单：重新读取，避免互相覆盖
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === null || e.key === loadedKey.current) dispatch({ type: 'replace', lines: loadScanList(loadedKey.current) })
+    }
+    window.addEventListener('storage', onStorage)
+    return () => window.removeEventListener('storage', onStorage)
+  }, [])
+
   useEffect(() => {
     saveScanList(loadedKey.current, lines)
     tokenRef.current = null

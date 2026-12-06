@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { ClipboardList, PackageMinus, PackagePlus, Search, Settings, Shirt } from 'lucide-react'
 import type { ProductStock, StockCell } from '../../shared/types'
@@ -37,7 +37,32 @@ export default function Home() {
   useEffect(() => {
     setOutCount(totalQty(storeId))
     setAdded('')
+    // 另一个标签页（如出库页）改了清单：同步件数
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === null || e.key === scanListKey('out', storeId)) setOutCount(totalQty(storeId))
+    }
+    window.addEventListener('storage', onStorage)
+    return () => window.removeEventListener('storage', onStorage)
   }, [storeId])
+
+  // 扫码枪随时可用：焦点不在输入框时（例如刚点完格子、刚换完门店），按键自动回到搜索框
+  const formRef = useRef<HTMLFormElement>(null)
+  const focusSearch = () => {
+    const input = formRef.current?.querySelector('input')
+    input?.focus()
+    input?.select()
+  }
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || e.key.length !== 1) return
+      const el = document.activeElement
+      if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement) return
+      if (document.querySelector('[role="dialog"]')) return
+      focusSearch()
+    }
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
+  }, [])
 
   function addToOut(ps: ProductStock, cell: StockCell) {
     const sku = cellToSkuView(ps, cell)
@@ -48,11 +73,13 @@ export default function Home() {
     setOutCount(next.reduce((n, l) => n + l.qty, 0))
     setAdded(`已加入出库清单：${cell.color} / ${cell.size}`)
     beep('ok')
+    // 焦点回到搜索框：下一次扫码的回车不会再点到这个格子
+    focusSearch()
   }
 
   return (
     <div className={`space-y-6 py-2 ${outCount > 0 ? 'pb-28' : ''}`}>
-      <form className="flex gap-2" onSubmit={(e) => {
+      <form ref={formRef} className="flex gap-2" onSubmit={(e) => {
         e.preventDefault()
         setQ(normalizeScan(text))
         // 选中已输入的内容：下一次扫码会直接替换，而不是接在后面
