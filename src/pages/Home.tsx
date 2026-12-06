@@ -5,7 +5,7 @@ import type { ProductStock, StockCell } from '../../shared/types'
 import { api } from '../lib/api'
 import { useApi, useDocTitle } from '../lib/hooks'
 import { useCurrentStore } from '../lib/store'
-import { normalizeScan } from '../lib/scanDetector'
+import { ScanDetector, normalizeScan, restoreValue } from '../lib/scanDetector'
 import { useScanList } from '../lib/useScanList'
 import { cellToSkuView } from '../lib/skuView'
 import { beep } from '../lib/beep'
@@ -38,16 +38,46 @@ export default function Home() {
   const formRef = useRef<HTMLFormElement>(null)
   const focusSearch = () => {
     const input = formRef.current?.querySelector('input')
-    input?.focus()
+    input?.focus({ preventScroll: true })
     input?.select()
   }
+  // 焦点在面板的数量/售价框时扫码：撤销已打进去的字符，把这串条码当作搜索（与出库页相同的识别方式）
+  const runSearch = (code: string) => {
+    setText(code)
+    if (code === qRef.current) search.reload()
+    else setQ(code)
+    requestAnimationFrame(focusSearch)
+  }
+  const runSearchRef = useRef(runSearch)
+  runSearchRef.current = runSearch
+  const qRef = useRef(q)
+  qRef.current = q
   useEffect(() => {
+    const detector = new ScanDetector()
+    let snapshot: { el: HTMLInputElement | HTMLTextAreaElement; value: string } | null = null
     const onKey = (e: KeyboardEvent) => {
-      if (e.ctrlKey || e.metaKey || e.altKey || e.key.length !== 1) return
-      const el = document.activeElement
-      if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement) return
-      if (document.querySelector('[role="dialog"]')) return
-      focusSearch()
+      const searchInput = formRef.current?.querySelector('input')
+      if (e.target === searchInput) { detector.reset(); return }
+      if (e.isComposing || e.ctrlKey || e.metaKey || e.altKey) { detector.reset(); return }
+      const result = detector.feed(e.key, e.timeStamp)
+      if (result === 'pass') {
+        const el = document.activeElement
+        const editing = el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement
+        if (detector.length === 1) snapshot = el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement ? { el, value: el.value } : null
+        // 焦点不在输入框时（刚点完格子、刚换完门店），按键直接进搜索框
+        if (!editing && e.key.length === 1 && !document.querySelector('[role="dialog"]')) focusSearch()
+        return
+      }
+      e.preventDefault()
+      e.stopPropagation()
+      if (result === 'start') {
+        if (snapshot) restoreValue(snapshot.el, snapshot.value)
+        snapshot = null
+        return
+      }
+      if (result === 'swallow') return
+      const code = normalizeScan(result.code)
+      if (code) runSearchRef.current(code)
     }
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
