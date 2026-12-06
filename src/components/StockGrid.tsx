@@ -2,10 +2,12 @@ import type { ProductStock, StockCell } from '../../shared/types'
 import { cn } from './ui'
 
 /** 行 = 颜色，列 = 尺码；0 浅灰，负数红色 */
-export function StockGrid({ data, onCellClick, storeName }: {
+export function StockGrid({ data, onCellClick, storeName, cellTitle }: {
   data: ProductStock
   onCellClick?: (cell: StockCell) => void
   storeName?: (id: number) => string
+  /** 鼠标悬停提示（未提供分店明细时使用） */
+  cellTitle?: (cell: StockCell) => string | undefined
 }) {
   const find = (color: string, size: string) => data.cells.find((c) => c.color === color && c.size === size)
   const p = data.product
@@ -39,7 +41,7 @@ export function StockGrid({ data, onCellClick, storeName }: {
                     if (!cell) return <td key={size} className="px-3 py-2 text-center text-slate-200">—</td>
                     const title = cell.by_store && storeName
                       ? cell.by_store.map((b) => `${storeName(b.store_id)}：${b.qty}`).join('\n')
-                      : undefined
+                      : cellTitle?.(cell)
                     return (
                       <td key={size} className="px-1 py-1 text-center">
                         <button type="button" title={title} disabled={!onCellClick} onClick={() => onCellClick?.(cell)}
