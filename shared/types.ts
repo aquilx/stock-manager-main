@@ -113,6 +113,8 @@ export interface StockCell {
   size: string
   status: ActiveStatus
   qty: number
+  /** SKU 自己的售价（可空，空时用款的默认售价） */
+  sale_cents: number | null
   by_store?: { store_id: number; qty: number }[]
 }
 

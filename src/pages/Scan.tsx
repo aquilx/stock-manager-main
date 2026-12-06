@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useReducer, useRef, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { CheckCircle2, Hand, Minus, Plus, Trash2, XCircle } from 'lucide-react'
 import type { ProductDetail, ScanResult, SkuView } from '../../shared/types'
 import { api, errorMessage } from '../lib/api'
 import { beep } from '../lib/beep'
 import { useDocTitle } from '../lib/hooks'
-import { loadScanList, saveScanList, scanListKey, scanListReducer } from '../lib/scanList'
+import { useScanList } from '../lib/useScanList'
 import { centsToYuan, skuLabel, yuanToCents } from '../lib/skuView'
 import { useCurrentStore } from '../lib/store'
 import { useFeedback } from '../lib/feedback'
@@ -28,18 +28,12 @@ const THEME = {
   out: { title: '扫码出库', verb: '出库', bg: 'bg-orange-500', btn: 'bg-orange-500 hover:bg-orange-600', tone: 'orange' as const },
 }
 
-function newToken(): string {
-  // 局域网 http 访问不是安全上下文，crypto.randomUUID 可能不可用
-  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}`
-}
-
 export default function Scan({ mode }: { mode: 'in' | 'out' }) {
   const { store } = useCurrentStore()
   const storeId = store!.id
   const { toast, confirm } = useFeedback()
-  const key = scanListKey(mode, storeId)
-  const [lines, dispatch] = useReducer(scanListReducer, key, loadScanList)
-  const [restored, setRestored] = useState(() => lines.length > 0)
+  const list = useScanList(mode, storeId)
+  const { lines, dispatch, restored, setRestored, stockMap, submitting } = list
   const [inKind, setInKind] = useState<InKind>('in')
   const kind = mode === 'out' ? 'out' : inKind
   const theme = THEME[kind]
@@ -48,40 +42,8 @@ export default function Scan({ mode }: { mode: 'in' | 'out' }) {
   const [lastSkuId, setLastSkuId] = useState<number | null>(null)
   const [message, setMessage] = useState<{ type: 'error' | 'done'; text: string } | null>(null)
   const [dialog, setDialog] = useState<Dialog | null>(null)
-  const [stockMap, setStockMap] = useState<Record<number, number>>({})
-  const [submitting, setSubmitting] = useState(false)
-  const tokenRef = useRef<string | null>(null)
   const queue = useRef<string[]>([])
   const busy = useRef(false)
-
-  // 切换门店：换成该门店自己的清单
-  const loadedKey = useRef(key)
-  useEffect(() => {
-    if (loadedKey.current === key) return
-    loadedKey.current = key
-    const restoredLines = loadScanList(key)
-    dispatch({ type: 'replace', lines: restoredLines })
-    setRestored(restoredLines.length > 0)
-    setStockMap({})
-  }, [key])
-
-  useEffect(() => {
-    saveScanList(loadedKey.current, lines)
-    tokenRef.current = null
-  }, [lines])
-
-  const refreshStock = useCallback(async (sku: SkuView) => {
-    if (mode !== 'out') return
-    try {
-      const { qty } = await api.stock.sku(sku.id, storeId)
-      setStockMap((m) => ({ ...m, [sku.id]: qty }))
-    } catch { /* 库存提示失败不影响扫码 */ }
-  }, [mode, storeId])
-
-  // 出库：恢复的清单也要显示库存
-  useEffect(() => {
-    if (mode === 'out') for (const l of lines) if (stockMap[l.sku.id] === undefined) void refreshStock(l.sku)
-  }, [lines, mode, refreshStock, stockMap])
 
   function add(sku: SkuView) {
     dispatch({ type: 'add', sku })
@@ -140,46 +102,18 @@ export default function Scan({ mode }: { mode: 'in' | 'out' }) {
     })()
   }, [])
 
-  useEffect(() => {
-    if (lastSkuId !== null && mode === 'out') {
-      const line = lines.find((l) => l.sku.id === lastSkuId)
-      if (line && stockMap[line.sku.id] === undefined) void refreshStock(line.sku)
-    }
-  }, [lastSkuId, lines, mode, refreshStock, stockMap])
-
-  const totalQty = lines.reduce((s, l) => s + l.qty, 0)
-  const shortLines = mode === 'out' ? lines.filter((l) => stockMap[l.sku.id] !== undefined && l.qty > stockMap[l.sku.id]) : []
-
+  const totalQty = list.totals.qty
   async function submit() {
-    if (!lines.length || submitting) return
-    if (shortLines.length) {
-      const ok = await confirm({
-        title: '有商品库存不足',
-        message: `${shortLines.map((l) => `${l.sku.product_name} ${l.sku.color}/${l.sku.size}`).join('、')} 系统里的库存不够。仍然出库吗？（库存会变成负数）`,
-        confirmText: '仍然出库',
-      })
-      if (!ok) return
-    }
-    tokenRef.current ??= newToken()
-    setSubmitting(true)
     try {
-      const batch = await api.batches.commit({
-        store_id: storeId,
-        kind,
-        client_token: tokenRef.current,
-        items: lines.map((l) => ({ sku_id: l.sku.id, qty: l.qty, unit_price_cents: l.unit_price_cents })),
-      })
-      dispatch({ type: 'clear' })
+      const batch = await list.submit(kind)
+      if (!batch) return
       setLastSkuId(null)
-      setStockMap({})
       setInKind('in')
       setMessage({ type: 'done', text: `已${theme.verb} ${batch.total_qty} 件（单号 #${batch.id}）` })
       beep('ok')
       toast(`已${theme.verb} ${batch.total_qty} 件`)
     } catch (err) {
       showError(errorMessage(err))
-    } finally {
-      setSubmitting(false)
     }
   }
 

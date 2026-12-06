@@ -143,14 +143,14 @@ export function queryStock(db: DatabaseSync, opts: { store_id?: number; q?: stri
     ORDER BY p.updated_at DESC, p.id DESC LIMIT 100
   `).all(...params) as unknown as Product[]
 
-  const skuStmt = db.prepare('SELECT id, color, size, status FROM skus WHERE product_id = ? ORDER BY id')
+  const skuStmt = db.prepare('SELECT id, color, size, status, sale_cents FROM skus WHERE product_id = ? ORDER BY id')
   const qtyStmt = db.prepare('SELECT store_id, qty FROM stock WHERE sku_id = ?')
   const result: ProductStock[] = []
   for (const product of products) {
     const cells: StockCell[] = []
-    for (const sku of skuStmt.all(product.id) as { id: number; color: string; size: string; status: 'active' | 'inactive' }[]) {
+    for (const sku of skuStmt.all(product.id) as { id: number; color: string; size: string; status: 'active' | 'inactive'; sale_cents: number | null }[]) {
       const rows = qtyStmt.all(sku.id) as { store_id: number; qty: number }[]
-      const cell: StockCell = { sku_id: sku.id, color: sku.color, size: sku.size, status: sku.status, qty: 0 }
+      const cell: StockCell = { sku_id: sku.id, color: sku.color, size: sku.size, status: sku.status, qty: 0, sale_cents: sku.sale_cents }
       if (opts.store_id) {
         cell.qty = rows.find((r) => r.store_id === opts.store_id)?.qty ?? 0
       } else {

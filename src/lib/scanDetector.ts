@@ -59,3 +59,10 @@ export class ScanDetector {
 export function normalizeScan(raw: string): string {
   return raw.normalize('NFKC').trim()
 }
+
+/** 给 React 受控输入框改值并触发 onChange（撤销扫码枪误打进输入框的字符） */
+export function restoreValue(el: HTMLInputElement | HTMLTextAreaElement, value: string): void {
+  const proto = el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype
+  Object.getOwnPropertyDescriptor(proto, 'value')?.set?.call(el, value)
+  el.dispatchEvent(new Event('input', { bubbles: true }))
+}

@@ -155,3 +155,11 @@ test('skuStock returns the qty of one sku in one store (0 when none)', async () 
   assert.equal(skuStock(db, a.id, sku.id), 4)
   assert.equal(skuStock(db, a.id, sku2.id), 0)
 })
+
+test('queryStock returns sku sale_cents', () => {
+  const { db, a, p } = setup()
+  const priced = ensureSku(db, p.id, '白色', 'S', { sale_cents: 9900 })
+  const [ps] = queryStock(db, { store_id: a.id })
+  assert.equal(ps.cells.find((c) => c.sku_id === priced.id)!.sale_cents, 9900)
+  assert.equal(ps.cells.find((c) => c.sku_id !== priced.id)!.sale_cents, null)
+})

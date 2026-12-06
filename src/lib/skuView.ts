@@ -1,4 +1,4 @@
-import type { ProductDetail, Sku, SkuView } from '../../shared/types'
+import type { ProductDetail, ProductStock, Sku, SkuView, StockCell } from '../../shared/types'
 
 export function toSkuView(product: ProductDetail, sku: Sku): SkuView {
   return {
@@ -26,4 +26,22 @@ export function centsToYuan(cents: number | null | undefined): string {
   if (cents === null || cents === undefined) return ''
   const v = cents / 100
   return Number.isInteger(v) ? String(v) : v.toFixed(2)
+}
+
+/** 库存表里的一格 → 出库清单里的一件；停用的颜色尺码返回 null（不能点） */
+export function cellToSkuView(ps: ProductStock, cell: StockCell): SkuView | null {
+  if (cell.status !== 'active') return null
+  return {
+    id: cell.sku_id,
+    product_id: ps.product.id,
+    color: cell.color,
+    size: cell.size,
+    cost_cents: null,
+    sale_cents: cell.sale_cents,
+    status: cell.status,
+    product_name: ps.product.name,
+    style_no: ps.product.style_no,
+    brand_name: ps.product.brand_name,
+    price_cents: cell.sale_cents ?? ps.product.sale_cents,
+  }
 }

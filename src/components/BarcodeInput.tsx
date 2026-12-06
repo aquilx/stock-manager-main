@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { ScanBarcode } from 'lucide-react'
-import { ScanDetector, normalizeScan } from '../lib/scanDetector'
+import { ScanDetector, normalizeScan, restoreValue } from '../lib/scanDetector'
 import { cn } from './ui'
 
 function editableFocused(): boolean {
@@ -10,13 +10,6 @@ function editableFocused(): boolean {
 }
 
 type Snapshot = { el: HTMLInputElement | HTMLTextAreaElement; value: string } | null
-
-/** 给 React 受控输入框改值并触发 onChange */
-function restoreValue(el: HTMLInputElement | HTMLTextAreaElement, value: string): void {
-  const proto = el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype
-  Object.getOwnPropertyDescriptor(proto, 'value')?.set?.call(el, value)
-  el.dispatchEvent(new Event('input', { bubbles: true }))
-}
 
 /**
  * 扫码枪输入框：扫码枪相当于键盘，输入一串字符后回车。
