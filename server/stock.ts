@@ -3,7 +3,7 @@ import { nowIso, todayStr } from './db'
 import { HttpError } from './http'
 import { getSkuView, inTransaction, requireActiveStore } from './catalog'
 import {
-  COMMON_SIZES, type Batch, type BatchDetail, type BatchItemInput, type BatchKind, type Product, type ProductStock,
+  compareSizes, type Batch, type BatchDetail, type BatchItemInput, type BatchKind, type Product, type ProductStock,
   type StockCell, type TodaySummary,
 } from '../shared/types'
 
@@ -116,15 +116,6 @@ export function listBatches(
   return { items, total }
 }
 
-function sizeOrder(a: string, b: string): number {
-  const ia = COMMON_SIZES.indexOf(a)
-  const ib = COMMON_SIZES.indexOf(b)
-  if (ia >= 0 && ib >= 0) return ia - ib
-  if (ia >= 0) return -1
-  if (ib >= 0) return 1
-  return a.localeCompare(b, 'zh-CN', { numeric: true })
-}
-
 export function queryStock(db: DatabaseSync, opts: { store_id?: number; q?: string } = {}): ProductStock[] {
   const params: (string | number)[] = []
   let filter = ''
@@ -161,7 +152,7 @@ export function queryStock(db: DatabaseSync, opts: { store_id?: number; q?: stri
       cells.push(cell)
     }
     const colors = [...new Set(cells.map((c) => c.color))]
-    const sizes = [...new Set(cells.map((c) => c.size))].sort(sizeOrder)
+    const sizes = [...new Set(cells.map((c) => c.size))].sort(compareSizes)
     result.push({ product, colors, sizes, cells, total: cells.reduce((sum, c) => sum + c.qty, 0) })
   }
   return result

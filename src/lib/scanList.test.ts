@@ -46,3 +46,11 @@ test('remove and setPrice', () => {
   s = scanListReducer(s, { type: 'remove', sku_id: 1 })
   assert.equal(s.length, 0)
 })
+
+test('add with qty adds that many pieces at once (size grid entry)', () => {
+  let s: ScanLine[] = scanListReducer([], { type: 'add', sku: sku(1), qty: 5 })
+  assert.equal(s[0].qty, 5)
+  s = scanListReducer(s, { type: 'add', sku: sku(1), qty: 3 })
+  assert.equal(s.length, 1)
+  assert.equal(s[0].qty, 8)
+})

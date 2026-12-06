@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from 'react'
-import { CheckCircle2, Hand, Minus, Plus, Trash2, XCircle } from 'lucide-react'
+import { CheckCircle2, Grid3x3, Hand, Minus, Plus, Trash2, XCircle } from 'lucide-react'
 import type { ProductDetail, ScanResult, SkuView } from '../../shared/types'
 import { api, errorMessage } from '../lib/api'
 import { beep } from '../lib/beep'
@@ -12,6 +12,7 @@ import { BarcodeInput } from '../components/BarcodeInput'
 import { RegisterDialog } from '../components/RegisterDialog'
 import { PickSkuDialog } from '../components/PickSkuDialog'
 import { ProductPicker } from '../components/ProductPicker'
+import { SizeGridDialog, type GridLine } from '../components/SizeGridDialog'
 import { Button, cn } from '../components/ui'
 
 type InKind = 'in' | 'opening' | 'return'
@@ -20,6 +21,8 @@ type Dialog =
   | { kind: 'register'; code: string; resolve: (r: ScanResult | null) => void }
   | { kind: 'pick'; product: ProductDetail; resolve: (s: SkuView | null) => void }
   | { kind: 'manual' }
+  | { kind: 'gridPick' }
+  | { kind: 'grid'; product: ProductDetail }
 
 const THEME = {
   in: { title: '扫码入库', verb: '入库', bg: 'bg-emerald-600', btn: 'bg-emerald-600 hover:bg-emerald-700', tone: 'emerald' as const },
@@ -48,6 +51,15 @@ export default function Scan({ mode }: { mode: 'in' | 'out' }) {
   function add(sku: SkuView) {
     dispatch({ type: 'add', sku })
     setLastSkuId(sku.id)
+    setMessage(null)
+    setRestored(false)
+    beep('ok')
+  }
+
+  function addGrid(lines: GridLine[]) {
+    for (const l of lines) dispatch({ type: 'add', sku: l.sku, qty: l.qty })
+    setDialog(null)
+    if (lines.length) setLastSkuId(lines[0].sku.id)
     setMessage(null)
     setRestored(false)
     beep('ok')
@@ -89,7 +101,16 @@ export default function Scan({ mode }: { mode: 'in' | 'out' }) {
   handleRef.current = handleCode
 
   // 扫码串行处理：连续快速扫码不会丢、不会合并
+  const dialogRef = useRef(dialog)
+  dialogRef.current = dialog
   const onScan = useCallback((code: string) => {
+    // 正在填颜色尺码表：不处理扫码，免得弹出别的窗口把表格换掉
+    const d = dialogRef.current
+    if (d?.kind === 'grid' || d?.kind === 'gridPick') {
+      beep('error')
+      toast('请先把颜色尺码表填完（点「加入入库清单」或「取消」），再扫码', 'error')
+      return
+    }
     queue.current.push(code)
     if (busy.current) return
     busy.current = true
@@ -223,6 +244,9 @@ export default function Scan({ mode }: { mode: 'in' | 'out' }) {
         <div className="flex items-center gap-4">
           <span className="text-2xl text-slate-700">共 <b>{lines.length}</b> 种 <b>{totalQty}</b> 件</span>
           <Button variant="secondary" size="lg" onClick={() => setDialog({ kind: 'manual' })}><Hand size={18} /> 没有条码？手动选商品</Button>
+          {mode === 'in' && (
+            <Button variant="secondary" size="lg" onClick={() => setDialog({ kind: 'gridPick' })}><Grid3x3 size={18} /> 多颜色尺码一起录</Button>
+          )}
           {lines.length > 0 && (
             <Button variant="ghost" size="lg" onClick={async () => {
               if (await confirm({ title: '清空清单？', message: '清单里的商品都会移除（还没有入库/出库，不影响库存）。', danger: true, confirmText: '清空' })) dispatch({ type: 'clear' })
@@ -239,10 +263,19 @@ export default function Scan({ mode }: { mode: 'in' | 'out' }) {
         <RegisterDialog code={dialog.code} onDone={(r) => dialog.resolve(r)} onCancel={() => dialog.resolve(null)} />
       )}
       {dialog?.kind === 'pick' && (
-        <PickSkuDialog product={dialog.product} allowCreate={mode === 'in'} onPick={(s) => dialog.resolve(s)} onCancel={() => dialog.resolve(null)} />
+        <PickSkuDialog product={dialog.product} allowCreate={mode === 'in'} onPick={(s) => dialog.resolve(s)} onCancel={() => dialog.resolve(null)}
+          onGrid={mode === 'in' ? () => { const product = dialog.product; dialog.resolve(null); setDialog({ kind: 'grid', product }) } : undefined} />
       )}
       {dialog?.kind === 'manual' && (
-        <ProductPicker allowCreate={mode === 'in'} onPick={(s) => { setDialog(null); add(s) }} onClose={() => setDialog(null)} />
+        <ProductPicker allowCreate={mode === 'in'} onPick={(s) => { setDialog(null); add(s) }} onClose={() => setDialog(null)}
+          onGrid={mode === 'in' ? (product) => setDialog({ kind: 'grid', product }) : undefined} />
+      )}
+      {dialog?.kind === 'gridPick' && (
+        <ProductPicker allowCreate gridOnly onPick={(s) => { setDialog(null); add(s) }} onClose={() => setDialog(null)}
+          onGrid={(product) => setDialog({ kind: 'grid', product })} />
+      )}
+      {dialog?.kind === 'grid' && (
+        <SizeGridDialog product={dialog.product} onDone={addGrid} onCancel={() => setDialog(null)} />
       )}
     </div>
   )

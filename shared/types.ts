@@ -83,6 +83,16 @@ export const BATCH_KIND_LABEL: Record<BatchKind, string> = {
 
 export const COMMON_SIZES = ['S', 'M', 'L', 'XL', 'XXL', 'XXXL', '均码', '26', '27', '28', '29', '30', '31', '32', '33', '34', '35', '36']
 
+/** 尺码排序：常用尺码按 COMMON_SIZES 顺序，其他尺码排在后面（数字按大小） */
+export function compareSizes(a: string, b: string): number {
+  const ia = COMMON_SIZES.indexOf(a)
+  const ib = COMMON_SIZES.indexOf(b)
+  if (ia >= 0 && ib >= 0) return ia - ib
+  if (ia >= 0) return -1
+  if (ib >= 0) return 1
+  return a.localeCompare(b, 'zh-CN', { numeric: true })
+}
+
 export const COMMON_COLORS = ['黑色', '白色', '灰色', '蓝色', '藏青', '红色', '粉色', '黄色', '绿色', '卡其', '米色', '咖啡', '紫色', '花色']
 
 export interface BatchItemInput {

@@ -21,11 +21,13 @@ function Chips({ options, value, onChange }: { options: string[]; value: string;
 export { Chips }
 
 /** 整款条码或手动选择：点一下颜色尺码即可；入库时可新增颜色尺码 */
-export function PickSkuDialog({ product, allowCreate, onPick, onCancel }: {
+export function PickSkuDialog({ product, allowCreate, onPick, onCancel, onGrid }: {
   product: ProductDetail
   allowCreate: boolean
   onPick: (sku: SkuView) => void
   onCancel: () => void
+  /** 入库时：改用颜色 × 尺码表一次录多个 */
+  onGrid?: () => void
 }) {
   const active = useMemo(() => product.skus.filter((s) => s.status === 'active'), [product])
   const colors = useMemo(() => [...new Set([...active.map((s) => s.color), ...COMMON_COLORS])], [active])
@@ -50,6 +52,12 @@ export function PickSkuDialog({ product, allowCreate, onPick, onCancel }: {
   return (
     <Modal open onClose={onCancel} title={`选择颜色尺码：${skuLabel({ ...product, product_name: product.name })}`} size="lg">
       <div className="space-y-5">
+        {onGrid && (
+          <button type="button" onClick={onGrid}
+            className="w-full rounded-2xl border-2 border-dashed border-emerald-400 bg-emerald-50 px-4 py-3 text-xl font-bold text-emerald-700 hover:bg-emerald-100">
+            一次录多个颜色尺码
+          </button>
+        )}
         {active.length > 0 ? (
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
             {active.map((s) => (
