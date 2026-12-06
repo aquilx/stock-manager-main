@@ -7,7 +7,7 @@ export interface ScanLine {
 }
 
 export type ScanAction =
-  | { type: 'add'; sku: SkuView }
+  | { type: 'add'; sku: SkuView; qty?: number }
   | { type: 'setQty'; sku_id: number; qty: number }
   | { type: 'remove'; sku_id: number }
   | { type: 'setPrice'; sku_id: number; cents: number | null }
@@ -18,8 +18,9 @@ export function scanListReducer(state: ScanLine[], action: ScanAction): ScanLine
   switch (action.type) {
     case 'add': {
       const existing = state.find((l) => l.sku.id === action.sku.id)
-      if (existing) return [{ ...existing, qty: existing.qty + 1 }, ...state.filter((l) => l !== existing)]
-      return [{ sku: action.sku, qty: 1, unit_price_cents: action.sku.price_cents }, ...state]
+      const n = action.qty ?? 1
+      if (existing) return [{ ...existing, qty: existing.qty + n }, ...state.filter((l) => l !== existing)]
+      return [{ sku: action.sku, qty: n, unit_price_cents: action.sku.price_cents }, ...state]
     }
     case 'setQty':
       if (action.qty <= 0) return state.filter((l) => l.sku.id !== action.sku_id)
